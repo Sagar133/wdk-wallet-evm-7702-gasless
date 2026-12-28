@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals'
 import * as bip39 from 'bip39'
-import { Contract, keccak256, toUtf8Bytes } from 'ethers'
+import { Contract, keccak256, toUtf8Bytes, verifyAuthorization } from 'ethers'
 
-import { DisposalError, ValueError } from '@tetherto/wdk-wallet'
+import { AssertionError, DisposalError, ValueError } from '@tetherto/wdk-wallet'
 
 import { ConfigurationError } from '../src/errors.js'
 
@@ -930,12 +930,63 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
 
         await pmAccount.sendTransaction(TX)
 
-        expect(signAuthorizationSpy).toHaveBeenCalledWith({ address: PAYMASTER_TOKEN_CONFIG.delegationAddress })
+        expect(signAuthorizationSpy).toHaveBeenCalledWith({
+          address: PAYMASTER_TOKEN_CONFIG.delegationAddress,
+          chainId: 1n,
+          nonce: 0
+        })
         expect(createUserOperationMock).toHaveBeenCalledTimes(2)
         expect(createUserOperationMock.mock.calls[1][3].eip7702Auth).toEqual(expectedAuth)
 
         pmAccount.dispose()
       })
+
+      test("should sign the authorization with this wallet's chain id and nonce when the owner account is on another chain", async () => {
+        const providerOn = (chainId, nonce) => ({
+          request: jest.fn(async ({ method }) => {
+            if (method === 'eth_chainId') return chainId
+            if (method === 'eth_getCode') return '0x'
+            if (method === 'eth_getTransactionCount') return nonce
+            return '0x1'
+          })
+        })
+        sendJsonRpcRequestMock.mockImplementation(actualAk.sendJsonRpcRequest)
+        const provider = providerOn('0xa', '0x5')
+        const owner = new actualWalletEvm.WalletAccountEvm(SEED_PHRASE, "0'/0/0", { provider: providerOn('0x1', '0x2'), chainId: 1 })
+        const pmAccount = new WalletAccountEvm7702Gasless(owner, { ...PAYMASTER_TOKEN_CONFIG, provider })
+
+        await pmAccount.sendTransaction(TX)
+
+        const { eip7702Auth } = createUserOperationMock.mock.calls.at(-1)[3]
+        expect(eip7702Auth.chainId).toBe(10n)
+        expect(eip7702Auth.nonce).toBe(5n)
+        expect(provider.request.mock.calls.map(([request]) => request))
+          .toContainEqual({ method: 'eth_getTransactionCount', params: [ACCOUNT.address, 'pending'] })
+
+        const signer = verifyAuthorization(
+          { address: eip7702Auth.address, chainId: 10n, nonce: 5n },
+          { r: eip7702Auth.r, s: eip7702Auth.s, yParity: Number(eip7702Auth.yParity) }
+        )
+        expect(signer).toBe(ACCOUNT.address)
+
+        pmAccount.dispose()
+      })
+
+      test('should not sign an authorization when the provider reports chain id 0', async () => {
+        sendJsonRpcRequestMock.mockImplementation(actualAk.sendJsonRpcRequest)
+        const provider = {
+          request: async ({ method }) => method === 'eth_getCode' ? '0x' : '0x0'
+        }
+        const owner = createOwner()
+        const spies = spyOnSigning(owner)
+        const pmAccount = new WalletAccountEvm7702Gasless(owner, { ...PAYMASTER_TOKEN_CONFIG, provider })
+
+        await expect(pmAccount.sendTransaction(TX)).rejects.toThrow(AssertionError)
+        expectNothingSigned(spies)
+
+        pmAccount.dispose()
+      })
+
       test('should omit the EIP-7702 authorization when quoting for an already-delegated EOA', async () => {
         createPaymasterUserOperationMock.mockResolvedValue({
           userOperation: { ...DUMMY_SPONSORED_OP },
