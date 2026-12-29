@@ -16,13 +16,13 @@
 
 import { Contract, hexlify, keccak256, randomBytes, toUtf8Bytes } from 'ethers'
 
-import { DisposalError, ValueError } from '@tetherto/wdk-wallet'
+import { AssertionError, DisposalError, ValueError } from '@tetherto/wdk-wallet'
 
 import { WalletAccountEvm } from '@tetherto/wdk-wallet-evm'
 
 import { PrivateKeySignerEvm } from '@tetherto/wdk-wallet-evm/signers'
 
-import { calculateUserOperationMaxGasCost, fetchAccountNonce } from 'abstractionkit'
+import { calculateUserOperationMaxGasCost, fetchAccountNonce, sendJsonRpcRequest } from 'abstractionkit'
 
 import WalletAccountReadOnlyEvm7702Gasless from './wallet-account-read-only-evm-7702-gasless.js'
 
@@ -564,8 +564,18 @@ export default class WalletAccountEvm7702Gasless extends WalletAccountReadOnlyEv
       return null
     }
 
+    // The owner account may be configured for another chain, so its own chain id and nonce are not used.
+    const chainId = await this._getChainId()
+    if (chainId === 0n) {
+      throw new AssertionError('The provider reported chain id 0, which would make the authorization valid on every chain.')
+    }
+
+    const nonce = await sendJsonRpcRequest(this._eip1193Provider, 'eth_getTransactionCount', [await this.getAddress(), 'pending'])
+
     const wdkAuth = await this._ownerAccount.signAuthorization({
-      address: config.delegationAddress
+      address: config.delegationAddress,
+      chainId,
+      nonce: Number(nonce)
     })
 
     return {
