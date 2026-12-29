@@ -384,7 +384,7 @@ Individual gasless wallet account. Extends `WalletAccountReadOnlyEvm7702Gasless`
 |--------|-------------|---------|
 | `getAddress()` | Returns the EOA address | `Promise<string>` |
 | `sign(message)` | Signs a message | `Promise<string>` |
-| `signTypedData(typedData)` | Signs typed data (EIP-712) | `Promise<string>` |
+| `signTypedData(typedData)` | Signs typed data (EIP-712); throws a `ValueError` for user operations | `Promise<string>` |
 | `verify(message, signature)` | Verifies a message signature | `Promise<boolean>` |
 | `verifyTypedData(typedData, signature)` | Verifies a typed data signature | `Promise<boolean>` |
 | `sendTransaction(tx, config?)` | Sends a transaction via UserOperation | `Promise<{hash, fee}>` |
