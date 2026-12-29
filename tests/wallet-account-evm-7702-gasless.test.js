@@ -562,6 +562,37 @@ describe('@tetherto/wdk-wallet-evm-7702-gasless', () => {
   
         expect(signature).toBe(EXPECTED_TYPED_DATA_SIGNATURE)
       })
+
+      test.each([
+        ['0.8', actualAk.Simple7702Account, actualAk.ENTRYPOINT_V8],
+        ['0.9', actualAk.Simple7702AccountV09, actualAk.ENTRYPOINT_V9]
+      ])('should throw if the typed data is a user operation for EntryPoint v%s', async (_, Account, entrypointAddress) => {
+        const typedData = Account.getUserOperationEip712Data(DUMMY_SPONSORED_OP, 1n, { entrypointAddress })
+
+        await expect(account.signTypedData(typedData)).rejects.toThrow(ValueError)
+      })
+
+      test('should throw if the types contain a user operation, whatever the verifying contract', async () => {
+        const { types, message } = actualAk.Simple7702Account.getUserOperationEip712Data(DUMMY_SPONSORED_OP, 1n)
+
+        await expect(account.signTypedData({ domain: TYPED_DATA_DOMAIN, types, message })).rejects.toThrow(ValueError)
+      })
+
+      test('should throw if the verifying contract is a lowercase EntryPoint address', async () => {
+        await expect(account.signTypedData({
+          domain: { ...TYPED_DATA_DOMAIN, verifyingContract: actualAk.ENTRYPOINT_V8.toLowerCase() },
+          types: TYPED_DATA_TYPES,
+          message: TYPED_DATA_MESSAGE
+        })).rejects.toThrow(ValueError)
+      })
+
+      test('should sign typed data without a verifying contract', async () => {
+        const { verifyingContract, ...domain } = TYPED_DATA_DOMAIN
+
+        const signature = await account.signTypedData({ domain, types: TYPED_DATA_TYPES, message: TYPED_DATA_MESSAGE })
+
+        expect(signature).toMatch(/^0x[0-9a-f]{130}$/)
+      })
     })
   
     describe('signTransaction', () => {

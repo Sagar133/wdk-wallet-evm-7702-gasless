@@ -14,7 +14,7 @@
 
 'use strict'
 
-import { isError, isHexString, BrowserProvider, JsonRpcProvider } from 'ethers'
+import { getAddress, isAddress, isError, isHexString, BrowserProvider, JsonRpcProvider } from 'ethers'
 
 import { WalletAccountReadOnly, NoSuchElementError, ValueError } from '@tetherto/wdk-wallet'
 
@@ -152,6 +152,11 @@ const ENTRY_POINT_VERSIONS = new Map([
  * The EntryPoint version used when the configuration does not select one.
  */
 const DEFAULT_ENTRY_POINT_VERSION = '0.8'
+
+/**
+ * The EIP-712 type of a user operation, for every EntryPoint version that hashes them as typed data.
+ */
+const USER_OPERATION_TYPE = 'PackedUserOperation'
 
 /**
  * The default network error and ethers error [codes](https://docs.ethers.org/v6/api/utils/errors/) that denote a connectivity failure.
@@ -785,6 +790,25 @@ export default class WalletAccountReadOnlyEvm7702Gasless extends WalletAccountRe
     const { account: Account, address: entrypointAddress } = await this._getEntryPoint()
 
     return Account.getUserOperationEip712Data(userOp, chainId, { entrypointAddress })
+  }
+
+  /**
+   * Returns whether typed data is an ERC-4337 user operation: it declares the `PackedUserOperation`
+   * type, or its verifying contract is one of the supported EntryPoints.
+   *
+   * @protected
+   * @param {TypedData} typedData - The typed data.
+   * @returns {boolean} True if the typed data is a user operation.
+   */
+  static _isUserOperationTypedData ({ domain, types }) {
+    if (types && Object.hasOwn(types, USER_OPERATION_TYPE)) {
+      return true
+    }
+
+    const verifyingContract = domain?.verifyingContract
+
+    return isAddress(verifyingContract) &&
+      [...ENTRY_POINT_VERSIONS.values()].some(({ address }) => getAddress(address) === getAddress(verifyingContract))
   }
 
   /** @private */

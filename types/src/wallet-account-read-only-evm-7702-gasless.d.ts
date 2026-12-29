@@ -1,5 +1,14 @@
 export default class WalletAccountReadOnlyEvm7702Gasless extends WalletAccountReadOnly {
     /**
+     * Returns whether typed data is an ERC-4337 user operation: it declares the `PackedUserOperation`
+     * type, or its verifying contract is one of the supported EntryPoints.
+     *
+     * @protected
+     * @param {TypedData} typedData - The typed data.
+     * @returns {boolean} True if the typed data is a user operation.
+     */
+    protected static _isUserOperationTypedData({ domain, types }: TypedData): boolean;
+    /**
      * Adapts an ethers provider (or failover aggregate) to the EIP-1193 interface required by
      * abstractionkit, without constructing a new provider. Already-EIP-1193 objects (e.g. a browser
      * wallet) are returned as-is; ethers providers are wrapped so `request` forwards to `send`,

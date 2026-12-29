@@ -129,9 +129,13 @@ export default class WalletAccountEvm7702Gasless extends WalletAccountReadOnlyEv
     /**
      * Signs typed data according to EIP-712.
      *
+     * User operations are refused, since signing one here would skip the paymaster and fee checks.
+     * Use {@link signTransaction}, {@link sendTransaction} or {@link transfer} instead.
+     *
      * @param {TypedData} typedData - The typed data to sign.
      * @returns {Promise<string>} The typed data signature.
      * @throws {DisposalError} If the account has been disposed.
+     * @throws {ValueError} If the typed data is a user operation.
      */
     signTypedData({ domain, types, message }: TypedData): Promise<string>;
     /**
