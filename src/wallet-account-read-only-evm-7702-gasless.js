@@ -285,13 +285,10 @@ export default class WalletAccountReadOnlyEvm7702Gasless extends WalletAccountRe
    * @param {Partial<Evm7702GaslessSponsorshipPolicyConfig | Evm7702GaslessPaymasterTokenConfig>} [config] - If set, overrides the given configuration options.
    * @returns {Promise<Omit<TransactionResult, 'hash'>>} The transaction's quotes.
    * @throws {AbstractionKitError} If, in token mode, the paymaster's final response raises the token cost above the fee the operation approves to the paymaster.
+   * @throws {ConfigurationError} If `config` sets a `delegationAddress` other than the account's.
    */
   async quoteSendTransaction (tx, config) {
-    const mergedConfig = { ...this._config, provider: this._provider, ...config }
-
-    if (config) {
-      this._validateConfig(mergedConfig)
-    }
+    const mergedConfig = this._mergeCallConfig(config)
 
     const { isSponsored } = mergedConfig
 
@@ -550,6 +547,35 @@ export default class WalletAccountReadOnlyEvm7702Gasless extends WalletAccountRe
     }
 
     return undefined
+  }
+
+  /**
+   * Merges a call's configuration overrides over the account's configuration, and validates the
+   * result if the call sets any.
+   *
+   * `delegationAddress` is fixed when the account is created: the smart account is built for it,
+   * and the EIP-7702 authorization and the quote cache must match it.
+   *
+   * @protected
+   * @param {Partial<Evm7702GaslessSponsorshipPolicyConfig | Evm7702GaslessPaymasterTokenConfig>} [config] - The call's configuration overrides.
+   * @returns {Evm7702GaslessWalletConfig} The merged configuration.
+   * @throws {ConfigurationError} If `config` sets a `delegationAddress` other than the account's.
+   */
+  _mergeCallConfig (config) {
+    const delegationAddress = config?.delegationAddress
+
+    if (delegationAddress !== undefined &&
+      (typeof delegationAddress !== 'string' || delegationAddress.toLowerCase() !== this._config.delegationAddress.toLowerCase())) {
+      throw new ConfigurationError("The 'delegationAddress' option can only be set when the account is created.")
+    }
+
+    const mergedConfig = { ...this._config, provider: this._provider, ...config }
+
+    if (config) {
+      this._validateConfig(mergedConfig)
+    }
+
+    return mergedConfig
   }
 
   /**
