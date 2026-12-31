@@ -285,7 +285,7 @@ export default class WalletAccountReadOnlyEvm7702Gasless extends WalletAccountRe
    * @param {Partial<Evm7702GaslessSponsorshipPolicyConfig | Evm7702GaslessPaymasterTokenConfig>} [config] - If set, overrides the given configuration options.
    * @returns {Promise<Omit<TransactionResult, 'hash'>>} The transaction's quotes.
    * @throws {AbstractionKitError} If, in token mode, the paymaster's final response raises the token cost above the fee the operation approves to the paymaster.
-   * @throws {ConfigurationError} If `config` sets a `delegationAddress` other than the account's.
+   * @throws {ValueError} If `config` sets a `delegationAddress` other than the account's.
    */
   async quoteSendTransaction (tx, config) {
     const mergedConfig = this._mergeCallConfig(config)
@@ -559,14 +559,14 @@ export default class WalletAccountReadOnlyEvm7702Gasless extends WalletAccountRe
    * @protected
    * @param {Partial<Evm7702GaslessSponsorshipPolicyConfig | Evm7702GaslessPaymasterTokenConfig>} [config] - The call's configuration overrides.
    * @returns {Evm7702GaslessWalletConfig} The merged configuration.
-   * @throws {ConfigurationError} If `config` sets a `delegationAddress` other than the account's.
+   * @throws {ValueError} If `config` sets a `delegationAddress` other than the account's.
    */
   _mergeCallConfig (config) {
     const delegationAddress = config?.delegationAddress
 
     if (delegationAddress !== undefined &&
       (typeof delegationAddress !== 'string' || delegationAddress.toLowerCase() !== this._config.delegationAddress.toLowerCase())) {
-      throw new ConfigurationError("The 'delegationAddress' option can only be set when the account is created.")
+      throw new ValueError("The 'delegationAddress' option can only be set when the account is created.")
     }
 
     const mergedConfig = { ...this._config, provider: this._provider, ...config }
